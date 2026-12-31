@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Push-Ups">
+<meta name="theme-color" content="#0f0f12">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Push-Up-Challenge 2027</title>
+<style>
+  :root {
+    --bg: #0f0f12;
+    --card: #1a1a20;
+    --card2: #23232b;
+    --text: #f4f4f6;
+    --muted: #8d8d99;
+    --accent: #ff7a1a;
+    --accent2: #ffb03a;
+    --green: #34d399;
+    --l0: #2a2a33;
+    --l1: #164e3a;
+    --l2: #1f7a55;
+    --l3: #27a874;
+    --l4: #34d399;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; }
+  body { padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  main { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  main > * { min-width: 0; }
+
+  header { display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 22px; margin: 0; font-weight: 800; letter-spacing: -0.3px; }
+  header h1 span { color: var(--accent); }
+  .streak { display: flex; align-items: center; gap: 6px; background: var(--card); border-radius: 999px;
+    padding: 6px 12px 6px 8px; font-weight: 800; font-size: 18px; }
+  .streak svg { width: 24px; height: 24px; }
+  .streak.off { color: var(--muted); }
+  .streak.off svg { filter: grayscale(1); opacity: .5; }
+
+  .card { background: var(--card); border-radius: 20px; padding: 18px; }
+  .label { color: var(--muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+
+  .banner { background: linear-gradient(135deg, #3a2410, #24170c); border: 1px solid #5a3510;
+    border-radius: 16px; padding: 14px 16px; font-size: 15px; line-height: 1.4; }
+  .banner b { color: var(--accent2); }
+  .banner button { margin-top: 8px; }
+
+  .today { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .today-head { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+  .linkbtn { background: none; border: none; color: var(--accent); font-size: 14px; font-weight: 600; padding: 4px; }
+  .ring { position: relative; width: 210px; height: 210px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 16; }
+  .ring .bgc { stroke: var(--card2); }
+  .ring .fg { stroke: url(#grad); stroke-linecap: round; transition: stroke-dashoffset .4s ease; }
+  .ring.done .fg { stroke: var(--green); }
+  .ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring-text .big { font-size: 56px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .ring-text .small { color: var(--muted); font-size: 17px; margin-top: 6px; font-weight: 600; }
+  .ring-text .check { color: var(--green); font-size: 15px; font-weight: 700; margin-top: 6px; }
+
+  .buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
+  .add { border: none; border-radius: 16px; padding: 18px 0; font-size: 22px; font-weight: 800; color: #1a0e02;
+    background: linear-gradient(160deg, var(--accent2), var(--accent)); transition: transform .08s; }
+  .add:active { transform: scale(.93); }
+  .add:disabled, .undo:disabled { opacity: .35; }
+  .undo { border: none; background: var(--card2); color: var(--text); border-radius: 12px; padding: 10px 16px;
+    font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+
+  .year { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat .num { font-size: 28px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .stat .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .bar { grid-column: 1 / -1; height: 10px; background: var(--card2); border-radius: 99px; overflow: hidden; }
+  .bar div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width .4s; }
+
+  .grid-wrap { position: relative; overflow-x: auto; margin: 12px -6px 0; padding: 0 6px 6px; scrollbar-width: none; }
+  .grid-wrap::-webkit-scrollbar { display: none; }
+  .months { display: grid; grid-auto-flow: column; grid-auto-columns: 17px; font-size: 11px; color: var(--muted); height: 16px; margin-left: 22px; }
+  .gridrow { display: flex; }
+  .days { display: grid; grid-template-rows: repeat(7, 14px); gap: 3px; font-size: 10px; color: var(--muted); width: 22px; }
+  .grid { display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 14px; gap: 3px; }
+  .cell { width: 14px; height: 14px; border-radius: 3px; background: var(--l0); border: none; padding: 0; }
+  .cell.empty { background: transparent; }
+  .cell.future { background: transparent; box-shadow: inset 0 0 0 1px #2a2a33; }
+  .cell.l1 { background: var(--l1); } .cell.l2 { background: var(--l2); }
+  .cell.l3 { background: var(--l3); } .cell.l4 { background: var(--l4); }
+  .cell.today { box-shadow: 0 0 0 2px var(--accent); }
+  .cell.sel { box-shadow: 0 0 0 2px #fff; }
+  .legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .legend .cell { display: inline-block; width: 11px; height: 11px; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+  .backup { display: flex; gap: 10px; margin-top: 10px; }
+  .backup button { flex: 1; border: none; background: var(--card2); color: var(--text); border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 600; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%) translateY(30px);
+    background: #2e2e38; color: var(--text); padding: 12px 18px; border-radius: 14px; font-weight: 600; font-size: 15px;
+    opacity: 0; transition: all .25s; pointer-events: none; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .pop { animation: pop .35s ease; }
+  @keyframes pop { 50% { transform: scale(1.12); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Push-Ups <span>2027</span></h1>
+    <div class="streak" id="streak" title="Tage in Folge mit geschafftem Tagesziel">
+      <svg viewBox="0 0 24 24"><path fill="#ff7a1a" d="M12 2c1 3.5-1.5 5.5-3 7.5C7.5 11.5 6 13.5 6 16a6 6 0 0 0 12 0c0-3-1.7-5.2-3-6.5.2 1.8-.6 3-1.6 3.5C14 10 13.5 5 12 2z"/><path fill="#ffd166" d="M12 13c.5 1.8-1 2.6-1.6 3.6-.4.6-.4 1.4 0 2a2 2 0 0 0 3.6-1.2c0-1.6-1-3.2-2-4.4z"/></svg>
+      <span id="streakNum">0</span>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <section class="card today">
+    <div class="today-head">
+      <div class="label" id="dayLabel">Heute</div>
+      <button class="linkbtn" id="backToday" hidden>Zurück zu heute</button>
+    </div>
+    <div class="ring" id="ring">
+      <svg viewBox="0 0 200 200">
+        <defs><linearGradient id="grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb03a"/><stop offset="1" stop-color="#ff7a1a"/></linearGradient></defs>
+        <circle class="bgc" cx="100" cy="100" r="88"/>
+        <circle class="fg" id="ringFg" cx="100" cy="100" r="88"/>
+      </svg>
+      <div class="ring-text">
+        <div class="big" id="doneNum">0</div>
+        <div class="small" id="goalText">von 1</div>
+        <div class="check" id="checkText" hidden>✓ Geschafft!</div>
+      </div>
+    </div>
+    <div class="buttons">
+      <button class="add" data-n="1">+1</button>
+      <button class="add" data-n="5">+5</button>
+      <button class="add" data-n="10">+10</button>
+      <button class="add" data-n="25">+25</button>
+    </div>
+    <button class="undo" id="undo">↩︎ Rückgängig</button>
+  </section>
+
+  <section class="card year">
+    <div class="stat">
+      <div class="label">Schon gemacht</div>
+      <div class="num" id="yearDone">0</div>
+      <div class="sub" id="yearPct">0 % vom Jahr</div>
+    </div>
+    <div class="stat">
+      <div class="label">Noch offen</div>
+      <div class="num" id="yearLeft">66.795</div>
+      <div class="sub">von 66.795 im Jahr</div>
+    </div>
+    <div class="bar"><div id="yearBar" style="width:0"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="label">Jahresüberblick</div>
+    <div class="grid-wrap" id="gridWrap">
+      <div class="months" id="months"></div>
+      <div class="gridrow">
+        <div class="days"><span></span><span>Mo</span><span></span><span>Mi</span><span></span><span>Fr</span><span></span></div>
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+    <div class="legend">weniger <span class="cell"></span><span class="cell l1"></span><span class="cell l2"></span><span class="cell l3"></span><span class="cell l4"></span> geschafft</div>
+    <div class="hint">Tippe auf einen vergangenen Tag, um dort Push-Ups nachzutragen.</div>
+  </section>
+
+  <section class="card">
+    <div class="label">Sicherung</div>
+    <div class="backup">
+      <button id="exportBtn">Sicherung speichern</button>
+      <button id="importBtn">Sicherung laden</button>
+    </div>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const YEAR = 2027;
+  const DAYS = 365;
+  const TOTAL = DAYS * (DAYS + 1) / 2; // 66.795
+  const KEY = 'pushup-challenge-2027';
+  const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+  const fmt = n => n.toLocaleString('de-DE');
+  const $ = id => document.getElementById(id);
+
+  // --- Daten: { days: { "1": [5,10,1], ... } }  (Tag im Jahr -> Liste der Einträge)
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && typeof d.days === 'object') return d;
+    } catch (e) {}
+    return { days: {} };
+  }
+  let data = load();
+  const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+
+  // --- Datum (zum Testen: ?datum=2027-03-15)
+  function now() {
+    const p = new URLSearchParams(location.search).get('datum');
+    if (p && /^\d{4}-\d{2}-\d{2}$/.test(p)) {
+      const [y, m, d] = p.split('-').map(Number);
+      return new Date(y, m - 1, d, 12);
+    }
+    return new Date();
+  }
+  const dateOf = doy => new Date(YEAR, 0, doy, 12);
+  function todayDoy() {
+    const t = now();
+    if (t.getFullYear() < YEAR) return 0;            // vor der Challenge
+    if (t.getFullYear() > YEAR) return DAYS + 1;     // nach der Challenge
+    const start = new Date(YEAR, 0, 1, 12);
+    const mid = new Date(t.getFullYear(), t.getMonth(), t.getDate(), 12);
+    return Math.round((mid - start) / 86400000) + 1;
+  }
+  const doneOn = doy => (data.days[doy] || []).reduce((a, b) => a + b, 0);
+  const complete = doy => doneOn(doy) >= doy;
+
+  let today = todayDoy();
+  let selected = Math.min(Math.max(today, 1), DAYS);
+  const lastPlayable = () => Math.min(today, DAYS);
+
+  function streak() {
+    let d = lastPlayable();
+    if (d < 1) return 0;
+    if (today <= DAYS && !complete(d)) d--;          // heute noch offen: zählt noch nicht, bricht aber nicht
+    let s = 0;
+    while (d >= 1 && complete(d)) { s++; d--; }
+    return s;
+  }
+
+  // --- Anzeige
+  const R = 88, C = 2 * Math.PI * R;
+  $('ringFg').style.strokeDasharray = C;
+
+  function renderDay() {
+    const goal = selected, done = doneOn(selected);
+    const playable = today >= 1 && selected <= lastPlayable();
+    const date = dateOf(selected);
+    const dateStr = date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('dayLabel').textContent = (selected === today ? 'Heute · ' : '') + dateStr;
+    $('backToday').hidden = !(today >= 1 && today <= DAYS && selected !== today);
+    $('doneNum').textContent = fmt(done);
+    $('goalText').textContent = 'von ' + fmt(goal);
+    const pct = Math.min(done / goal, 1);
+    $('ringFg').style.strokeDashoffset = C * (1 - pct);
+    $('ring').classList.toggle('done', done >= goal);
+    $('checkText').hidden = done < goal;
+    document.querySelectorAll('.add').forEach(b => b.disabled = !playable);
+    $('undo').disabled = !playable || !(data.days[selected] || []).length;
+  }
+
+  function renderYear() {
+    let sum = 0;
+    for (const k in data.days) sum += doneOn(k);
+    $('yearDone').textContent = fmt(sum);
+    $('yearLeft').textContent = fmt(Math.max(TOTAL - sum, 0));
+    const pct = Math.min(sum / TOTAL, 1);
+    $('yearPct').textContent = (pct * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' % vom Jahr';
+    $('yearBar').style.width = (pct * 100) + '%';
+    const s = streak();
+    $('streakNum').textContent = s;
+    $('streak').classList.toggle('off', s === 0);
+  }
+
+  function level(doy) {
+    const p = doneOn(doy) / doy;
+    if (p >= 1) return 4;
+    if (p >= 0.66) return 3;
+    if (p >= 0.33) return 2;
+    if (p > 0) return 1;
+    return 0;
+  }
+
+  // Raster aufbauen: Spalten = Wochen (Mo–So), Zeilen = Wochentage
+  const offset = (dateOf(1).getDay() + 6) % 7;   // Mo = 0 … So = 6; 1.1.2027 ist ein Freitag
+  const cells = [];
+  (function buildGrid() {
+    const grid = $('grid');
+    for (let i = 0; i < offset; i++) {
+      const e = document.createElement('div'); e.className = 'cell empty'; grid.appendChild(e);
+    }
+    for (let d = 1; d <= DAYS; d++) {
+      const b = document.createElement('button');
+      b.className = 'cell';
+      b.dataset.d = d;
+      b.setAttribute('aria-label', dateOf(d).toLocaleDateString('de-DE'));
+      grid.appendChild(b);
+      cells[d] = b;
+    }
+    // Monatsnamen über der passenden Woche
+    const months = $('months');
+    const weeks = Math.ceil((offset + DAYS) / 7);
+    const labels = new Array(weeks).fill('');
+    for (let m = 0; m < 12; m++) {
+      const first = new Date(YEAR, m, 1, 12);
+      const doy = Math.round((first - dateOf(1)) / 86400000) + 1;
+      let w = Math.floor((offset + doy - 1) / 7);
+      if ((offset + doy - 1) % 7 > 3) w++;           // Monat beginnt spät in der Woche: Label eine Spalte weiter
+      if (w < weeks) labels[w] = MONTHS[m];
+    }
+    labels.forEach(l => { const s = document.createElement('span'); s.textContent = l; months.appendChild(s); });
+    grid.addEventListener('click', e => {
+      const d = Number(e.target.dataset.d);
+      if (!d) return;
+      if (d > lastPlayable()) { toast(today < 1 ? 'Die Challenge startet am 1. Januar 2027' : 'Dieser Tag kommt noch'); return; }
+      selected = d;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  })();
+
+  function renderGrid() {
+    for (let d = 1; d <= DAYS; d++) {
+      const c = cells[d];
+      let cls = 'cell';
+      if (d > lastPlayable()) cls += ' future';
+      else { const l = level(d); if (l) cls += ' l' + l; }
+      if (d === today) cls += ' today';
+      if (d === selected && d !== today) cls += ' sel';
+      c.className = cls;
+    }
+  }
+
+  function renderBanner() {
+    const b = $('banner');
+    if (today < 1) {
+      const t = now();
+      const start = new Date(YEAR, 0, 1);
+      const days = Math.ceil((start - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000);
+      b.innerHTML = days === 1
+        ? 'Morgen geht’s los! Am <b>1. Januar</b> ist dein erster Push-Up fällig. 💪'
+        : 'Noch <b>' + days + ' Tage</b> bis zum Start am 1. Januar 2027.';
+      b.hidden = false;
+    } else if (today > DAYS) {
+      b.innerHTML = 'Die Challenge 2027 ist vorbei. Schau dir dein Jahr unten an! 🎉';
+      b.hidden = false;
+    } else b.hidden = true;
+  }
+
+  function render() { renderBanner(); renderDay(); renderYear(); renderGrid(); }
+
+  // --- Aktionen
+  document.querySelectorAll('.add').forEach(btn => btn.addEventListener('click', () => {
+    const n = Number(btn.dataset.n);
+    const wasComplete = complete(selected);
+    (data.days[selected] = data.days[selected] || []).push(n);
+    save();
+    if (navigator.vibrate) navigator.vibrate(10);
+    render();
+    const num = $('doneNum'); num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop');
+    if (!wasComplete && complete(selected)) toast('🔥 Tagesziel geschafft! Streak: ' + streak());
+  }));
+
+  $('undo').addEventListener('click', () => {
+    const list = data.days[selected];
+    if (!list || !list.length) return;
+    const n = list.pop();
+    if (!list.length) delete data.days[selected];
+    save();
+    render();
+    toast('−' + n + ' entfernt');
+  });
+
+  $('backToday').addEventListener('click', () => { selected = Math.min(Math.max(today, 1), DAYS); render(); });
+
+  // --- Sicherung: Datei erstellen, du entscheidest selbst, wo sie hinkommt
+  $('exportBtn').addEventListener('click', async () => {
+    const json = JSON.stringify({ app: 'pushup-challenge', year: YEAR, saved: new Date().toISOString(), days: data.days });
+    const t = now();
+    const name = 'pushups-2027-sicherung-' + t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0') + '.json';
+    const file = new File([json], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Push-Up-Sicherung' }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  $('importBtn').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d || d.app !== 'pushup-challenge' || typeof d.days !== 'object') throw new Error();
+      const days = {};
+      for (const k in d.days) {
+        const doy = Number(k);
+        if (doy >= 1 && doy <= DAYS && Array.isArray(d.days[k])) {
+          const list = d.days[k].map(Number).filter(n => n > 0 && n < 10000);
+          if (list.length) days[doy] = list;
+        }
+      }
+      if (!confirm('Sicherung laden? Die jetzigen Einträge werden dabei ersetzt.')) return;
+      data = { days };
+      save();
+      render();
+      toast('Sicherung geladen ✓');
+    } catch (err) {
+      toast('Diese Datei ist keine Push-Up-Sicherung');
+    }
+  });
+
+  // --- Hinweis
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // Tageswechsel erkennen (App bleibt offen oder kommt aus dem Hintergrund zurück)
+  function checkDay() {
+    const t = todayDoy();
+    if (t !== today) {
+      const followed = selected === Math.min(Math.max(today, 1), DAYS);
+      today = t;
+      if (followed) selected = Math.min(Math.max(today, 1), DAYS);
+      render();
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
+  setInterval(checkDay, 60000);
+
+  render();
+  // Überblick zur aktuellen Woche scrollen
+  const focus = cells[Math.min(Math.max(today, 1), DAYS)];
+  const wrap = $('gridWrap');
+  wrap.scrollLeft = Math.max(0, focus.offsetLeft - wrap.clientWidth / 2);
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+})();
+</script>
+</body>
+</html>
