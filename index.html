@@ -101,6 +101,21 @@
   .backup { display: flex; gap: 10px; margin-top: 10px; }
   .backup button { flex: 1; border: none; background: var(--card2); color: var(--text); border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 600; }
 
+  .bro { margin-top: 14px; }
+  .bro-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 800; font-size: 19px; }
+  .bro-head span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bro-head span:last-child { white-space: nowrap; }
+  .bro-line { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 14px; margin-top: 8px; }
+  .bro-line b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .bro-bar { height: 10px; background: var(--card2); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bro-bar div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 99px; transition: width .4s; }
+  .bro-bar.done div { background: var(--green); }
+  .field { display: block; width: 100%; margin-top: 10px; border: 1px solid #3a3a46; background: var(--card2); color: var(--text);
+    border-radius: 12px; padding: 13px; font: inherit; font-size: 17px; -webkit-user-select: text; user-select: text; }
+  .code { font-size: 20px; font-weight: 800; letter-spacing: 2px; margin-top: 4px; -webkit-user-select: text; user-select: text; }
+  .backup button:disabled { opacity: .5; }
+  [hidden] { display: none !important; }
+
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%) translateY(30px);
     background: #2e2e38; color: var(--text); padding: 12px 18px; border-radius: 14px; font-weight: 600; font-size: 15px;
     opacity: 0; transition: all .25s; pointer-events: none; max-width: 90vw; text-align: center; }
@@ -145,6 +160,35 @@
       <button class="add" data-n="25">+25</button>
     </div>
     <button class="undo" id="undo">↩︎ Rückgängig</button>
+  </section>
+
+  <section class="card" id="broCard">
+    <div class="label">Zusammen</div>
+    <div id="broSetup">
+      <div class="hint">Macht die Challenge zu zweit und seht, wie weit der andere ist. Euer Name und eure Push-Ups werden dafür online gespeichert.</div>
+      <input class="field" id="broName" maxlength="20" placeholder="Dein Name" aria-label="Dein Name" autocomplete="off">
+      <input class="field" id="broCode" maxlength="20" placeholder="Code von deinem Bro" aria-label="Code von deinem Bro" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" hidden>
+      <div class="backup" id="broChoice">
+        <button id="broStart">Neu starten</button>
+        <button id="broHaveCode">Ich habe einen Code</button>
+      </div>
+      <div class="backup" id="broJoinRow" hidden>
+        <button id="broBack">Zurück</button>
+        <button id="broJoin">Beitreten</button>
+      </div>
+    </div>
+    <div id="broGroup" hidden>
+      <div id="broList"></div>
+      <div id="broWait">
+        <div class="hint">Schick deinem Bro diesen Code. Gib ihn sonst niemandem.</div>
+        <div class="code" id="broMyCode"></div>
+      </div>
+      <div class="hint" id="broStatus" role="status"></div>
+      <div class="backup">
+        <button id="broShare">Code teilen</button>
+        <button id="broLeave">Verlassen</button>
+      </div>
+    </div>
   </section>
 
   <section class="card year">
@@ -204,7 +248,7 @@
     return { days: {} };
   }
   let data = load();
-  const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+  const save = () => { localStorage.setItem(KEY, JSON.stringify(data)); queueSync(); };
 
   // --- Datum (zum Testen: ?datum=2027-03-15)
   function now() {
@@ -227,16 +271,29 @@
   const doneOn = doy => (data.days[doy] || []).reduce((a, b) => a + b, 0);
   const complete = doy => doneOn(doy) >= doy;
 
+  // --- Zusammen: gemeinsamer Online-Speicher (Supabase). Der Schlüssel hier darf öffentlich sein.
+  const API = 'https://ypjpcgxtynnyynxwrwsa.supabase.co/rest/v1/rpc/';
+  const API_KEY = 'sb_publishable_YQcJs1TZdDlcEnNmpeK_Ww_W6g2ECdx';
+  const GROUP_KEY = 'pushup-gruppe-2027';
+  let group = null;                                  // { token, code, name, others, synced }
+  try { group = JSON.parse(localStorage.getItem(GROUP_KEY)); } catch (e) {}
+  let syncTimer, syncing = false, syncAgain = false, syncError = '';
+  function saveGroup() {
+    if (group) localStorage.setItem(GROUP_KEY, JSON.stringify(group));
+    else localStorage.removeItem(GROUP_KEY);
+  }
+  function queueSync() { if (group) { clearTimeout(syncTimer); syncTimer = setTimeout(sync, 1000); } }
+
   let today = todayDoy();
   let selected = Math.min(Math.max(today, 1), DAYS);
   const lastPlayable = () => Math.min(today, DAYS);
 
-  function streak() {
+  function streak(isDone = complete) {
     let d = lastPlayable();
     if (d < 1) return 0;
-    if (today <= DAYS && !complete(d)) d--;          // heute noch offen: zählt noch nicht, bricht aber nicht
+    if (today <= DAYS && !isDone(d)) d--;          // heute noch offen: zählt noch nicht, bricht aber nicht
     let s = 0;
-    while (d >= 1 && complete(d)) { s++; d--; }
+    while (d >= 1 && isDone(d)) { s++; d--; }
     return s;
   }
 
@@ -349,7 +406,7 @@
     } else b.hidden = true;
   }
 
-  function render() { renderBanner(); renderDay(); renderYear(); renderGrid(); }
+  function render() { renderBanner(); renderDay(); renderYear(); renderGrid(); renderBro(); }
 
   // --- Aktionen
   document.querySelectorAll('.add').forEach(btn => btn.addEventListener('click', () => {
@@ -374,6 +431,143 @@
   });
 
   $('backToday').addEventListener('click', () => { selected = Math.min(Math.max(today, 1), DAYS); render(); });
+
+  // --- Zusammen
+  async function call(fn, body) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const res = await fetch(API + fn, {
+        method: 'POST', signal: ctrl.signal,
+        headers: { apikey: API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const text = await res.text();
+      const out = text ? JSON.parse(text) : null;
+      if (!res.ok) throw new Error((out && out.message) || 'SERVER');
+      return out;
+    } finally { clearTimeout(timer); }
+  }
+  function errorText(e) {
+    return ({
+      BAD_NAME: 'Bitte gib deinen Namen ein',
+      BAD_CODE: 'Diesen Code gibt es nicht',
+      FULL: 'Hier ist leider kein Platz mehr frei'
+    })[e.message] || 'Das hat nicht geklappt. Hast du Internet?';
+  }
+
+  async function sync() {
+    if (!group) return;
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    const token = group.token;
+    try {
+      const totals = {};
+      for (const k in data.days) { const n = doneOn(k); if (n > 0) totals[k] = n; }
+      const others = await call('pushup_sync', { p_token: token, p_days: totals });
+      if (group && group.token === token) {
+        group.others = others; group.synced = Date.now(); syncError = '';
+        saveGroup();
+      }
+    } catch (e) {
+      syncError = e.message === 'UNKNOWN_PLAYER'
+        ? 'Dieses Handy ist nicht mehr verbunden. Tippe auf „Verlassen“ und tritt mit dem Code neu bei.'
+        : 'Gerade keine Verbindung. Deine Push-Ups sind auf dem Handy gespeichert.';
+    }
+    syncing = false;
+    renderBro();
+    if (syncAgain) { syncAgain = false; queueSync(); }
+  }
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function renderBro() {
+    $('broSetup').hidden = !!group;
+    $('broGroup').hidden = !group;
+    if (!group) return;
+    const others = group.others || [];
+    $('broWait').hidden = others.length > 0;
+    $('broMyCode').textContent = group.code;
+    const list = $('broList');
+    list.textContent = '';
+    for (const o of others) {
+      const on = d => Number(o.days[d]) || 0;
+      const box = el('div', 'bro');
+      const head = el('div', 'bro-head');
+      head.append(el('span', '', o.name), el('span', '', '🔥 ' + streak(d => on(d) >= d)));
+      box.append(head);
+      if (today >= 1 && today <= DAYS) {
+        const n = on(today);
+        const bar = el('div', 'bro-bar' + (n >= today ? ' done' : ''));
+        const fill = el('div');
+        fill.style.width = Math.min(n / today, 1) * 100 + '%';
+        bar.append(fill);
+        const line = el('div', 'bro-line');
+        line.append(el('span', '', n >= today ? 'Heute ✓ geschafft' : 'Heute'), el('b', '', fmt(n) + ' von ' + fmt(today)));
+        box.append(bar, line);
+      }
+      let sum = 0;
+      for (const d in o.days) sum += on(d);
+      const line = el('div', 'bro-line');
+      line.append(el('span', '', 'Im ganzen Jahr'), el('b', '', fmt(sum)));
+      box.append(line);
+      list.append(box);
+    }
+    $('broStatus').textContent = syncError || (group.synced
+      ? 'Zuletzt abgeglichen: ' + new Date(group.synced).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr'
+      : 'Wird abgeglichen …');
+  }
+
+  async function join(code) {
+    const name = $('broName').value.trim();
+    if (!name) { toast('Bitte gib deinen Namen ein'); $('broName').focus(); return; }
+    if (code === '') { toast('Bitte gib den Code ein'); $('broCode').focus(); return; }
+    const buttons = [$('broStart'), $('broJoin')];
+    buttons.forEach(b => b.disabled = true);
+    try {
+      let g;
+      try { g = await call('pushup_join', { p_name: name, p_code: code }); }
+      catch (e) {
+        if (e.message !== 'NAME_TAKEN') throw e;
+        if (!confirm('„' + name + '“ ist schon dabei. Bist du das selbst, zum Beispiel mit einem neuen Handy?\n\nWenn nicht: Tippe auf „Abbrechen“ und nimm einen anderen Namen.')) return;
+        g = await call('pushup_join', { p_name: name, p_code: code, p_takeover: true });
+        for (const d in g.days) if (g.days[d] > doneOn(d)) data.days[d] = [g.days[d]];   // der höhere Stand gewinnt
+      }
+      group = { token: g.token, code: g.code, name: g.name, others: [] };
+      syncError = '';
+      saveGroup(); save(); render(); sync();
+      toast('Verbunden ✓');
+    } catch (e) { toast(errorText(e)); }
+    finally { buttons.forEach(b => b.disabled = false); }
+  }
+  function showCode(on) {
+    $('broCode').hidden = $('broJoinRow').hidden = !on;
+    $('broChoice').hidden = on;
+  }
+  $('broStart').addEventListener('click', () => join(null));
+  $('broHaveCode').addEventListener('click', () => showCode(true));
+  $('broBack').addEventListener('click', () => showCode(false));
+  $('broJoin').addEventListener('click', () => join($('broCode').value.trim()));
+  $('broShare').addEventListener('click', async () => {
+    const text = 'Mach mit bei der Push-Up-Challenge 2027! 💪\n1. Öffne in Safari: ' + location.origin + location.pathname +
+      '\n2. Teilen → „Zum Home-Bildschirm“\n3. App öffnen → „Ich habe einen Code“\nCode: ' + group.code;
+    if (navigator.share) {
+      try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(text); toast('Einladung kopiert ✓'); }
+    catch (e) { toast('Code: ' + group.code); }
+  });
+  $('broLeave').addEventListener('click', async () => {
+    if (!confirm('Wirklich verlassen? Deine Online-Daten werden gelöscht. Die Push-Ups auf deinem Handy bleiben.')) return;
+    try { await call('pushup_leave', { p_token: group.token }); }
+    catch (e) { toast(errorText(e)); return; }
+    clearTimeout(syncTimer);
+    group = null; saveGroup(); showCode(false); render();
+  });
 
   // --- Sicherung: Datei erstellen, du entscheidest selbst, wo sie hinkommt
   $('exportBtn').addEventListener('click', async () => {
@@ -435,10 +629,12 @@
       render();
     }
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
-  setInterval(checkDay, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkDay(); sync(); } });
+  window.addEventListener('online', sync);
+  setInterval(() => { checkDay(); if (!document.hidden) sync(); }, 60000);
 
   render();
+  sync();
   // Überblick zur aktuellen Woche scrollen
   const focus = cells[Math.min(Math.max(today, 1), DAYS)];
   const wrap = $('gridWrap');
